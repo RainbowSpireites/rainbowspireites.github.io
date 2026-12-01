@@ -23,50 +23,79 @@ spaces don't matter), bought up to the end of the game's day.
   or what went wrong.
 - Refunds: a fully refunded order stops counting at the next check.
 
-## Setup (about 10 minutes, once)
+## Setup (about 15 minutes, once, on a computer or phone browser)
 
-Do this signed in to Google as **rainbowspireites@gmail.com**.
+Do this signed in to Google as **rainbowspireites@gmail.com**. The script gets
+**read-only** access to Square: it can see orders and your locations, and
+nothing else. It can't take payments, give refunds, or touch payouts.
 
-### 1. Get a Square access token
-1. Go to <https://developer.squareup.com/apps> and sign in with the group's Square login.
-2. Click **+** (Create an application) and call it `Rainbow Spireites website`.
-3. Open it, go to **Credentials**, switch to **Production** at the top, and copy the
-   **Production access token**.
-
-Treat the token like a password: it gives full access to the Square account.
-Only paste it into the Script properties in step 2. Never put it in the spreadsheet
-or the website, or send it by email or chat. If it ever leaks, go back to
-**Credentials** and replace it.
-
-### 2. Create the script
+### 1. Create the script
 1. Go to <https://script.google.com> and click **New project**. Rename it
    `Rainbow Spireites Square sync`.
-2. Delete what's in the editor and paste in everything from `square-sync.gs`. Click **Save**.
-3. Click **Project Settings** (cog icon), scroll to **Script properties**, then
-   **Add script property**: Property `SQUARE_TOKEN`, Value = the token. **Save**.
+2. Delete what's in the editor, paste in everything from `square-sync.gs`, and click **Save**.
 
-### 3. Turn it on
-1. Back in the **Editor**, choose `setup` in the function menu at the top and click **Run**.
-2. Google asks for permission. Click through **Review permissions**, choose
-   rainbowspireites@gmail.com. Google shows "Google hasn't verified this app"
+### 2. Create a Square app (this is just a key holder, nothing public)
+1. Go to <https://developer.squareup.com/apps> and sign in with the group's Square login.
+2. Click **+** (Create an application) and call it `Rainbow Spireites website`.
+3. Open it and switch to **Production** at the top.
+4. On **Credentials**, copy the **Application ID** (starts `sq0idp-`).
+5. On **OAuth**, copy the **Application secret** (starts `sq0csp-`).
+
+### 3. Give the script the app's details
+In the script, click **Project Settings** (cog icon), scroll to
+**Script properties** and add two properties:
+
+| Property | Value |
+|---|---|
+| `SQUARE_APP_ID` | the Application ID |
+| `SQUARE_APP_SECRET` | the Application secret |
+
+Click **Save script properties**.
+
+### 4. Connect to Square (read-only)
+1. Back in the **Editor**, choose `connectSquare` in the function menu at the top and click **Run**.
+   Google asks for permission the first time: click **Review permissions**,
+   choose rainbowspireites@gmail.com. It shows "Google hasn't verified this app"
    because it's your own script: click **Advanced**, then
    **Go to Rainbow Spireites Square sync**, then **Allow**.
-3. Check the **Square check** column on the 5-a-side tab. Each game with a
-   Square item name should say "… paid through Square · checked …".
+2. The **Execution log** shows two things:
+   - a **Redirect URL** (`https://script.google.com/macros/d/.../usercallback`).
+     Paste it into the Square app's **OAuth** page under **Production Redirect URL**
+     and click **Save**.
+   - a **Square link**. Open it in the same browser (within an hour), sign in to
+     Square, check the list only says it can read orders and your business
+     details, and click **Allow**.
+3. You should see "Square is connected with read-only access."
 
-From then on it runs every 10 minutes by itself. To stop it, run `stopSync`.
+### 5. Turn it on
+Choose `setup` in the function menu and click **Run**. Then check the
+**Square check** column on the 5-a-side tab: each game with a Square item name
+should say "… paid through Square · checked …".
+
+From then on it runs every 10 minutes by itself, and renews its Square key on
+its own (Square keys last 30 days).
+
+- To pause it: run `stopSync`.
+- To cut it off from Square completely: run `disconnectSquare`. Deleting the
+  Square app at developer.squareup.com also cuts it off.
 
 ## Keeping it secure
 
+- The script's Square access is read-only. It checks this when it connects and
+  when you run `setup`: if Square ever gave it more (for example payments or
+  refunds), it refuses to run.
 - Create the script as its own project at script.google.com, **not** from the
   spreadsheet's Extensions menu. Anyone can copy the public spreadsheet, and a
   script attached to it would be copied too.
-- Only the people who run the group's Google account can open the script or its
-  Script properties. Don't share the script project with anyone else.
-- The script only sends the token to Square (`connect.squareup.com`), only reads
-  orders, and only writes numbers and a status to the sheet.
-- If someone leaves the committee or the token may have been seen, replace it in
-  Square (**Credentials**), then update `SQUARE_TOKEN` in Script properties.
+- The Application secret and Square's keys live only in the script's Script
+  properties, which only the group's Google account can see. Never put them in
+  the spreadsheet, the website, an email or a chat, and don't share the script
+  project with anyone.
+- If the secret might have been seen: in the Square app's **OAuth** page click
+  **Replace secret**, update `SQUARE_APP_SECRET`, then run `connectSquare` and
+  `setup` again.
+- The script only talks to Square (`connect.squareup.com`), and only writes
+  numbers and a status to the sheet.
 - Turn on 2-Step Verification for the Google account and the Square account.
 
 ## Test it with a real payment

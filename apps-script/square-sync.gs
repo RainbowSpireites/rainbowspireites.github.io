@@ -6,36 +6,87 @@
  * It writes only numbers and a short status to the sheet, never anyone's name
  * or email, because the sheet is public.
  *
+ * Square access is READ-ONLY: the script signs in to Square with OAuth and asks
+ * only for ORDERS_READ and MERCHANT_PROFILE_READ (to list your locations). It
+ * checks the key it gets and refuses to run if Square granted anything more.
+ *
  * Setup (once, signed in as rainbowspireites@gmail.com): see apps-script/README.md.
- * The Square access token lives in this project's Script properties as
- * SQUARE_TOKEN. Never paste it into the code or the spreadsheet.
+ * You type two things into Project Settings > Script properties: SQUARE_APP_ID
+ * and SQUARE_APP_SECRET. The script stores Square's keys there itself.
+ * Never paste any of them into the code or the spreadsheet.
  */
 
 var SHEET_ID = '1qUcwl_ctR8bc25xAzP043tOMaJaVQEJNFvHphTH-ACo';
 var TAB = '5-a-side';
-var SQUARE_API = 'https://connect.squareup.com/v2';
+var SQUARE_BASE = 'https://connect.squareup.com';
+var SQUARE_API = SQUARE_BASE + '/v2';
 var SQUARE_VERSION = '2024-01-18';
+var SCOPES = ['ORDERS_READ', 'MERCHANT_PROFILE_READ'];
 var LOOKBACK_DAYS = 120;   // orders older than this are ignored
 var TIME_ZONE = 'Europe/London';
 
-/** Run this once by hand: checks the token, adds the 10-minute schedule, and does a first sync. */
+/** Step 1: run this, then open the link it prints in the Execution log. */
+function connectSquare() {
+  appId_(); appSecret_();
+  var state = ScriptApp.newStateToken().withMethod('squareCallback').withTimeout(3600).createToken();
+  var url = SQUARE_BASE + '/oauth2/authorize?client_id=' + encodeURIComponent(appId_()) +
+    '&scope=' + SCOPES.join('+') + '&session=false&state=' + encodeURIComponent(state);
+  Logger.log('Square app > OAuth > Production Redirect URL must be exactly:\n' + redirectUri_());
+  Logger.log('Then open this link (within 1 hour), sign in to Square and click Allow:\n' + url);
+}
+
+/** Square sends you back here after you click Allow. */
+function squareCallback(request) {
+  var p = (request && request.parameter) || {};
+  if (p.error) return page_('Square connection cancelled: ' + (p.error_description || p.error));
+  if (!p.code) return page_('Square did not send a code. Run connectSquare again.');
+  try {
+    saveTokens_(tokenRequest_({ grant_type: 'authorization_code', code: p.code, redirect_uri: redirectUri_() }));
+    checkReadOnly_();
+    return page_('Square is connected with read-only access. You can close this tab and run setup.');
+  } catch (e) {
+    return page_('Could not connect to Square: ' + e.message);
+  }
+}
+
+/** Step 2: run once after connecting: checks access, adds the 10-minute schedule, and does a first sync. */
 function setup() {
-  token_();
-  ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'syncPlacesTaken') ScriptApp.deleteTrigger(t);
-  });
+  checkReadOnly_();
+  stopSync();
   ScriptApp.newTrigger('syncPlacesTaken').timeBased().everyMinutes(10).create();
   syncPlacesTaken();
 }
 
-/** Stop the automatic updates. */
+/** Stop the automatic updates (Square stays connected). */
 function stopSync() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'syncPlacesTaken') ScriptApp.deleteTrigger(t);
   });
 }
 
+/** Stop everything and cancel the script's Square access. */
+function disconnectSquare() {
+  stopSync();
+  var props = PropertiesService.getScriptProperties();
+  var at = props.getProperty('SQUARE_ACCESS_TOKEN');
+  if (at) {
+    UrlFetchApp.fetch(SQUARE_BASE + '/oauth2/revoke', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Client ' + appSecret_(), 'Square-Version': SQUARE_VERSION },
+      payload: JSON.stringify({ client_id: appId_(), access_token: at })
+    });
+  }
+  ['SQUARE_ACCESS_TOKEN', 'SQUARE_REFRESH_TOKEN', 'SQUARE_EXPIRES_AT'].forEach(function (k) { props.deleteProperty(k); });
+  Logger.log('Disconnected from Square.');
+}
+
 function syncPlacesTaken() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return;
+  try { sync_(); } finally { lock.releaseLock(); }
+}
+
+function sync_() {
   var sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB);
   if (!sheet) throw new Error('No tab called "' + TAB + '"');
   var values = sheet.getDataRange().getDisplayValues();
@@ -85,10 +136,66 @@ function syncPlacesTaken() {
 
 /* ---------- Square ---------- */
 
+function prop_(k, help) {
+  var v = PropertiesService.getScriptProperties().getProperty(k);
+  if (!v) throw new Error(help);
+  return v.trim();
+}
+function appId_() { return prop_('SQUARE_APP_ID', 'Add SQUARE_APP_ID in Project Settings > Script properties'); }
+function appSecret_() { return prop_('SQUARE_APP_SECRET', 'Add SQUARE_APP_SECRET in Project Settings > Script properties'); }
+function redirectUri_() { return 'https://script.google.com/macros/d/' + ScriptApp.getScriptId() + '/usercallback'; }
+
+function tokenRequest_(body) {
+  body.client_id = appId_();
+  body.client_secret = appSecret_();
+  var res = UrlFetchApp.fetch(SQUARE_BASE + '/oauth2/token', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'Square-Version': SQUARE_VERSION }, payload: JSON.stringify(body)
+  });
+  var json = JSON.parse(res.getContentText() || '{}');
+  if (res.getResponseCode() >= 300 || !json.access_token) {
+    throw new Error((json.errors && json.errors[0] && (json.errors[0].detail || json.errors[0].code)) || json.message || ('HTTP ' + res.getResponseCode()));
+  }
+  return json;
+}
+
+function saveTokens_(t) {
+  var props = PropertiesService.getScriptProperties();
+  var save = { SQUARE_ACCESS_TOKEN: t.access_token, SQUARE_EXPIRES_AT: t.expires_at || '' };
+  if (t.refresh_token) save.SQUARE_REFRESH_TOKEN = t.refresh_token;
+  props.setProperties(save);
+}
+
+/** A current access key, renewed automatically when it has under 7 days left (Square keys last 30 days). */
 function token_() {
-  var t = PropertiesService.getScriptProperties().getProperty('SQUARE_TOKEN');
-  if (!t) throw new Error('Add your Square access token in Project Settings > Script properties as SQUARE_TOKEN');
-  return t.trim();
+  var props = PropertiesService.getScriptProperties();
+  var at = props.getProperty('SQUARE_ACCESS_TOKEN');
+  if (!at) throw new Error('Square is not connected yet: run connectSquare');
+  var exp = Date.parse(props.getProperty('SQUARE_EXPIRES_AT') || '');
+  if (!exp || exp - Date.now() < 7 * 864e5) {
+    var rt = props.getProperty('SQUARE_REFRESH_TOKEN');
+    if (!rt) throw new Error('Square access has expired: run connectSquare again');
+    saveTokens_(tokenRequest_({ grant_type: 'refresh_token', refresh_token: rt }));
+    at = props.getProperty('SQUARE_ACCESS_TOKEN');
+  }
+  return at;
+}
+
+/** Refuse to run with a key that can do more than read orders and locations. */
+function checkReadOnly_() {
+  var res = UrlFetchApp.fetch(SQUARE_BASE + '/oauth2/token/status', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + token_(), 'Square-Version': SQUARE_VERSION }, payload: '{}'
+  });
+  var json = JSON.parse(res.getContentText() || '{}');
+  if (res.getResponseCode() >= 300) throw new Error('Could not check Square access: ' + ((json.errors && json.errors[0] && json.errors[0].detail) || res.getResponseCode()));
+  var extra = (json.scopes || []).filter(function (s) { return SCOPES.indexOf(s) < 0; });
+  if (extra.length) throw new Error('Square granted more than read-only access (' + extra.join(', ') + '). Run disconnectSquare, then connectSquare again.');
+}
+
+function page_(msg) {
+  var safe = String(msg).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:24px">' + safe + '</p>');
 }
 
 function square_(method, path, body) {
