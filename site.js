@@ -111,7 +111,7 @@ function homeView(d,editorView){
   return '<div data-view="home">'+
    '<section class="hero"><div class="wrap"><div class="hero-copy"><p class="eyebrow">'+esc(i.heroEyebrow)+'</p><h1>Proud to be<br><span class="rb">Spireites</span></h1>'+
      (i.motto?'<p class="motto">&ldquo;'+esc(i.motto)+'&rdquo;</p>':'')+'<p class="lede">'+esc(i.intro)+'</p><div class="actions">'+joinBtn(i)+(items.length?'<a class="btn btn-ghost" href="#shop">Visit the shop</a>':'')+'<a class="btn btn-ghost" href="#events">See our events</a>'+fixturesBtn(i,'btn btn-ghost')+'</div></div>'+
-     (img(i.crest)?'<img class="crest" src="'+i.crest+'" alt="Rainbow Spireites crest: the Chesterfield FC badge in Pride colours">':'')+'</div></section>'+nm+shopBand+
+     (img(i.crest)?'<img class="crest" src="'+i.crest+'" alt="Rainbow Spireites crest: the Chesterfield FC badge in Pride colours">':'')+'</div></section>'+nm+
    '<section class="band" id="who"><div class="wrap split"><div><p class="eyebrow muted">Who we are</p><h2>'+esc(i.aboutHeading)+'</h2>'+
      (img(i.aboutPhoto)?'<figure class="photo about-photo"><img src="'+i.aboutPhoto+'" alt="'+esc(i.aboutCaption||'Rainbow Spireites')+'" loading="lazy">'+(i.aboutCaption?'<figcaption>'+esc(i.aboutCaption)+'</figcaption>':'')+'</figure>':'')+
      '</div><div class="prose">'+about.map(function(p){return '<p>'+esc(p)+'</p>';}).join('')+'<ul class="facts">'+facts.join('')+'</ul></div></div></section>'+
@@ -123,6 +123,7 @@ function homeView(d,editorView){
      (img(i.allianceImage)?'<figure class="photo"><img src="'+i.allianceImage+'" alt="Regional Alliance of LGBTQ+ Football Supporters\' Groups badges" loading="lazy"></figure>':'')+'</div></section>'+
    (gal.length?'<section class="band" id="gallery"><div class="wrap"><div class="sec-head"><div><p class="eyebrow muted">Gallery</p><h2>Out and about</h2></div><p class="aside">'+esc(i.galleryIntro)+'</p></div><div class="gallery">'+
      gal.map(function(g){return img(g.src)?'<figure><img src="'+g.src+'" alt="'+esc(g.alt||g.caption||'')+'" loading="lazy">'+(g.caption?'<figcaption>'+esc(g.caption)+'</figcaption>':'')+'</figure>':'';}).join('')+'</div></div></section>':'')+
+   shopBand+
    (news.length?'<section class="band" id="latest"><div class="wrap"><div class="sec-head"><div><p class="eyebrow muted">News</p><h2>Latest from the group</h2></div><a class="textlink" href="#news">All news →</a></div><div class="news-grid">'+news.map(function(n){return newsCard(n,i.crest);}).join('')+'</div></div></section>':'')+
   '</div>';
 }
