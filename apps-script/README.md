@@ -56,6 +56,19 @@ or the website, or send it by email or chat. If it ever leaks, go back to
 
 From then on it runs every 10 minutes by itself. To stop it, run `stopSync`.
 
+## Keeping it secure
+
+- Create the script as its own project at script.google.com, **not** from the
+  spreadsheet's Extensions menu. Anyone can copy the public spreadsheet, and a
+  script attached to it would be copied too.
+- Only the people who run the group's Google account can open the script or its
+  Script properties. Don't share the script project with anyone else.
+- The script only sends the token to Square (`connect.squareup.com`), only reads
+  orders, and only writes numbers and a status to the sheet.
+- If someone leaves the committee or the token may have been seen, replace it in
+  Square (**Credentials**), then update `SQUARE_TOKEN` in Script properties.
+- Turn on 2-Step Verification for the Google account and the Square account.
+
 ## Test it with a real payment
 
 Make a cheap test game row (e.g. item name `Test game`, price £1), create a £1

@@ -7,6 +7,10 @@ var root=document.getElementById('site');
 /* ===== helpers ===== */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function url(u){u=String(u||'').trim();return /^https?:\/\/[^\s"'<>]+$/i.test(u)?u:'';}
+/* Buy and Book buttons only ever go to Square's own checkout pages, so a mistyped or tampered sheet can't send people to a fake payment page. */
+function squareUrl(u){u=url(u);if(!/^https:/i.test(u))return '';try{var h=new URL(u).hostname.toLowerCase();}catch(e){return '';}
+  return /(^|\.)(square\.link|square\.site|squareup\.com)$/.test(h)?u:'';}
+function email(e){e=String(e||'').trim();return /^[^\s@"'<>()\[\]\\,;:]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(e)?e:'';}
 function img(u){u=String(u||'').trim();return (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(u)||/^https:\/\/[^\s"'<>]+$/i.test(u)||/^img\/[\w.\-]+$/.test(u))?u:'';}
 function uid(){return Math.random().toString(36).slice(2,10);}
 function clone(o){return JSON.parse(JSON.stringify(o));}
@@ -139,7 +143,7 @@ function newsView(d){
 
 function productCard(p,crest){
   var th=img(p.photo)?'<img class="thumb prod-img" src="'+p.photo+'" alt="'+esc(p.photoAlt||p.name)+'" loading="lazy">':(img(crest)?'<img class="thumb prod-img crestthumb" src="'+crest+'" alt="">':'');
-  var l=url(p.link),pr=price(p.price);
+  var l=squareUrl(p.link),pr=price(p.price);
   var btn=p.soldOut?'<span class="btn btn-off" aria-disabled="true">Sold out</span>':
     (l?'<a class="btn btn-gold" href="'+esc(l)+'" target="_blank" rel="noopener">Buy'+(pr?' · '+esc(pr):'')+'<span class="sr"> '+esc(p.name)+' (opens Square checkout)</span></a>':'<span class="btn btn-off" aria-disabled="true">Coming soon</span>');
   return '<article class="prod'+(p.soldOut?' soldout':'')+'">'+th+'<div class="prod-body"><div class="prod-head"><h3>'+esc(p.name)+'</h3>'+(pr?'<span class="prod-price">'+esc(pr)+'</span>':'')+'</div>'+
@@ -151,10 +155,10 @@ function shopView(d){
   var i=d.info,items=shopItems(d);
   return '<div data-view="shop" hidden><section class="pagehead"><div class="wrap"><p class="eyebrow">Wear your colours</p><h1>Shop</h1><p>'+esc(i.shopIntro)+'</p></div></section>'+
    '<section class="band"><div class="wrap">'+(items.length?'<div class="shop-grid">'+items.map(function(p){return productCard(p,i.crest);}).join('')+'</div>':'<p class="muted">Merchandise is coming soon. Follow us on social media for updates.</p>')+
-   '<p class="note">'+(i.shopNote?esc(i.shopNote)+' ':'')+'Payments are taken securely by Square.'+(i.email?' Questions about an order? Email <a class="textlink" href="mailto:'+esc(i.email)+'">'+esc(i.email)+'</a>.':'')+'</p></div></section></div>';
+   '<p class="note">'+(i.shopNote?esc(i.shopNote)+' ':'')+'Payments are taken securely by Square.'+(email(i.email)?' Questions about an order? Email <a class="textlink" href="mailto:'+esc(email(i.email))+'">'+esc(email(i.email))+'</a>.':'')+'</p></div></section></div>';
 }
 function gameRow(g){
-  var d=parseD(g.date),isToday=sameDay(d,today),l=url(g.link),pr=price(g.price);
+  var d=parseD(g.date),isToday=sameDay(d,today),l=squareUrl(g.link),pr=price(g.price);
   var cap=parseInt(g.places,10),taken=Math.max(0,parseInt(g.taken,10)||0);
   var hasCap=cap>0,left=hasCap?Math.max(0,cap-taken):null,full=hasCap&&left===0;
   var sub=[g.time?esc(g.time):'Time TBC',esc(g.place)].filter(Boolean).join(' · ');
@@ -170,7 +174,7 @@ function playView(d){
   return '<div data-view="five-a-side" hidden><section class="pagehead"><div class="wrap"><p class="eyebrow">Get your boots on</p><h1>5-a-side</h1><p>'+esc(i.playIntro)+'</p></div></section>'+
    '<section class="band"><div class="wrap ev-layout"><div><ol class="fixtures">'+(gs.length?gs.map(gameRow).join(''):'<li class="fx"><div></div><div class="fx-sub">No games booked in yet. Check back soon or follow us on social media.</div></li>')+'</ol>'+
    '<p class="note">Places left can take a few minutes to update after each booking.</p></div>'+
-   '<aside class="aside-card"><span class="swatch" style="background:var(--r4)"></span><h3>How booking works</h3><p>'+esc(i.playNote)+'</p>'+(i.email?'<p>Questions? Email <a class="textlink" href="mailto:'+esc(i.email)+'">'+esc(i.email)+'</a>.</p>':'')+'</aside></div></section></div>';
+   '<aside class="aside-card"><span class="swatch" style="background:var(--r4)"></span><h3>How booking works</h3><p>'+esc(i.playNote)+'</p>'+(email(i.email)?'<p>Questions? Email <a class="textlink" href="mailto:'+esc(email(i.email))+'">'+esc(email(i.email))+'</a>.</p>':'')+'</aside></div></section></div>';
 }
 
 function joinAndFooter(d){
@@ -178,7 +182,7 @@ function joinAndFooter(d){
   var socials=[['Instagram',i.instagram],['Facebook',i.facebook],['X',i.x]].filter(function(s){return url(s[1]);});
   return '<section class="join" id="join">'+STRIPES+'<div class="wrap"><div><h2>'+esc(i.joinHeading)+'</h2><p>'+esc(i.joinText)+'</p></div><div class="cta">'+joinBtn(i)+(url(i.joinUrl)?'<p class="small">Opens our short membership form in a new tab.</p>':'')+'</div></div></section></main>'+
    '<footer class="site" id="contact">'+STRIPES+'<div class="wrap"><div><div class="big-brand">Rainbow<br>Spireites</div><p style="margin:12px 0 0;opacity:.75">Chesterfield FC LGBTQ+ Supporters Group</p></div>'+
-   '<div><h4>Contact us</h4>'+(i.email?'<div class="email"><code id="email">'+esc(i.email)+'</code><button class="copy" id="copyBtn" type="button">Copy</button></div>':'')+
+   '<div><h4>Contact us</h4>'+(email(i.email)?'<div class="email"><code id="email">'+esc(email(i.email))+'</code><button class="copy" id="copyBtn" type="button">Copy</button></div>':'')+
    '<h4 style="margin-top:28px">Explore</h4><ul class="flist"><li><a href="#events">Fixtures &amp; events</a></li>'+(upcomingGames(d).length?'<li><a href="#five-a-side">5-a-side</a></li>':'')+(shopItems(d).length?'<li><a href="#shop">Shop</a></li>':'')+(url(i.fixturesUrl)?'<li><a href="'+esc(url(i.fixturesUrl))+'" target="_blank" rel="noopener">Full fixture list</a></li>':'')+'<li><a href="#news">News</a></li></ul></div>'+
    '<div><h4>Follow us</h4><ul class="flist">'+socials.map(function(s){return '<li><a href="'+esc(url(s[1]))+'" target="_blank" rel="noopener">'+s[0]+'</a></li>';}).join('')+'</ul></div>'+
    '<div class="legal"><span>© '+now.getFullYear()+' Rainbow Spireites. All rights reserved.</span><span>Chesterfield FC LGBTQ+ &amp; allies supporters club</span></div></div></footer>';
@@ -230,7 +234,7 @@ showView(false);
 /* ===== Content from the Google Sheet =====
    Darren and Ellie edit the spreadsheet; the site reads each tab as CSV when it loads.
    If the sheet can't be reached, the built-in content above is shown instead. */
-var SHEET_ID=(window.RS_CONFIG&&window.RS_CONFIG.sheetId)||'';
+var SHEET_ID=((document.querySelector('meta[name="rs-sheet-id"]')||{}).content||'').trim();
 var CACHE_KEY='rs-sheet-cache-v1';
 
 function parseCSV(t){

@@ -64,7 +64,7 @@ function syncPlacesTaken() {
     counts = paidPlacesByName_(new Date(now.getTime() - LOOKBACK_DAYS * 864e5));
   } catch (e) {
     // Leave the counts alone and say what went wrong.
-    games.forEach(function (g) { if (g.key) sheet.getRange(g.row + 1, col.status + 1).setValue('Could not reach Square (' + stamp + '): ' + e.message); });
+    games.forEach(function (g) { if (g.key) sheet.getRange(g.row + 1, col.status + 1).setValue(text_('Could not reach Square (' + stamp + '): ' + e.message)); });
     throw e;
   }
 
@@ -76,10 +76,10 @@ function syncPlacesTaken() {
     } else {
       var other = parseInt(values[g.row][col.other], 10) || 0;
       var paid = countFor_(counts, g.key, g.date);
-      sheet.getRange(g.row + 1, col.taken + 1).setValue(String(paid + other));
+      sheet.getRange(g.row + 1, col.taken + 1).setValue(text_(String(paid + other)));
       status = paid + ' paid through Square' + (other ? ' + ' + other + ' other' : '') + ' · checked ' + stamp;
     }
-    sheet.getRange(g.row + 1, col.status + 1).setValue(status);
+    sheet.getRange(g.row + 1, col.status + 1).setValue(text_(status));
   });
 }
 
@@ -175,6 +175,9 @@ function countFor_(counts, key, date) {
 }
 
 /* ---------- helpers ---------- */
+
+/** The sheet is public: whatever we write must stay plain text, never a formula. */
+function text_(s) { s = String(s).slice(0, 300); return /^[=+\-@]/.test(s) ? "'" + s : s; }
 
 function norm_(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 
