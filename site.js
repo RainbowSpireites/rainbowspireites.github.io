@@ -174,7 +174,7 @@ function playView(d){
   return '<div data-view="football" hidden><section class="pagehead"><div class="wrap"><p class="eyebrow">Get your boots on</p><h1>Inclusive football</h1><p>'+esc(i.playIntro)+'</p></div></section>'+
    '<section class="band"><div class="wrap ev-layout"><div><ol class="fixtures">'+(gs.length?gs.map(gameRow).join(''):'<li class="fx"><div></div><div class="fx-sub">No games booked in yet. Check back soon or follow us on social media.</div></li>')+'</ol>'+
    '<p class="note">Places left can take a few minutes to update after each booking.</p></div>'+
-   '<aside class="aside-card"><span class="swatch" style="background:var(--r4)"></span><h3>How booking works</h3><p>'+esc(i.playNote)+'</p>'+(email(i.email)?'<p>Questions? Email <a class="textlink" href="mailto:'+esc(email(i.email))+'">'+esc(email(i.email))+'</a>.</p>':'')+'</aside></div></section></div>';
+   '<aside class="aside-card"><span class="swatch" style="background:var(--r4)"></span><h3>How booking works</h3>'+paras(i.playNote).map(function(t){return '<p>'+esc(t)+'</p>';}).join('')+(email(i.email)?'<p>Questions? Email <a class="textlink" href="mailto:'+esc(email(i.email))+'">'+esc(email(i.email))+'</a>.</p>':'')+'</aside></div></section></div>';
 }
 
 function joinAndFooter(d){
