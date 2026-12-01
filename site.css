@@ -218,6 +218,12 @@ figcaption{font-size:.88rem;color:var(--muted);margin-top:8px;font-weight:500}
 .meter{width:120px;max-width:40%;height:8px;border-radius:999px;background:var(--tint);overflow:hidden;flex:none}
 .meter span{display:block;height:100%;background:currentColor;border-radius:inherit}
 .fx.is-full .fx-opp{color:var(--muted)}
+.pill-play{background:var(--r4);color:#fff}
+.game-act .fx-badges{justify-content:flex-end}
+.asides{display:flex;flex-direction:column;gap:24px;min-width:0}
+.aside-sub{margin:6px 0 0;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}
+.shop-band{background:var(--card);border-bottom:1px solid var(--line)}
+.shop-more{margin-top:32px;display:flex;justify-content:center}
 @media (max-width:620px){.game-act{grid-column:2;align-items:flex-start;flex-direction:row;flex-wrap:wrap}}
 
 .join{background:var(--blue-deep);color:var(--on-blue)}

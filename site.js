@@ -32,6 +32,14 @@ function upcoming(d){return d.events.filter(function(e){var x=parseD(e.date);ret
 function newsSorted(d){return d.news.slice().sort(function(a,b){return String(b.date).localeCompare(String(a.date));});}
 function upcomingGames(d){return (d.games||[]).filter(function(g){var x=parseD(g.date);return x&&x>=today;}).sort(function(a,b){return (a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99'));});}
 function shopItems(d){return d.shop||[];}
+/* events and inclusive football sessions together, soonest first */
+function diary(d){
+  return upcoming(d).map(function(e){return {kind:'event',date:e.date,time:e.time,item:e};})
+    .concat(upcomingGames(d).map(function(g){return {kind:'game',date:g.date,time:g.time,item:g};}))
+    .sort(function(a,b){return (a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99'));});
+}
+function diaryRow(x){return x.kind==='game'?gameRow(x.item):eventRow(x.item);}
+function inFilter(x,f){return f==='all'||(f==='football'?x.kind==='game':x.kind==='event'&&(f==='match'?!!MATCH[x.item.type]:!MATCH[x.item.type]));}
 /* "5", "£5", "12.5" -> "£5", "£12.50"; anything else (e.g. "Free") is shown as typed */
 function price(s){s=String(s==null?'':s).trim();var n=s.replace(/^£\s*/,'');if(/^\d+(\.\d{1,2})?$/.test(n)){var v=parseFloat(n);return '£'+(v%1?v.toFixed(2):String(v));}return s;}
 
@@ -41,14 +49,13 @@ function joinBtn(i,label){var u=url(i.joinUrl);return u?'<a class="btn btn-gold"
 
 function header(d){
   var i=d.info;
-  /* the Inclusive football and Shop links only appear once their sheet tab has something in it */
-  var play=upcomingGames(d).length?'<a href="#football" data-nav="football">Inclusive football</a>':'';
+  /* the Shop link only appears once the Shop tab has a product in it */
   var shop=shopItems(d).length?'<a href="#shop" data-nav="shop">Shop</a>':'';
   return '<header class="site"><div class="wrap bar">'+
     '<a class="brand" href="#home" aria-label="Rainbow Spireites home">'+(img(i.crestSmall)?'<img src="'+i.crestSmall+'" alt="" width="34" height="40">':'')+'Rainbow Spireites</a>'+
-    '<nav class="main" aria-label="Main"><a href="#home" data-nav="home">Home</a><a href="#who" class="wide">About</a><a href="#events" data-nav="events">Fixtures &amp; events</a>'+play+shop+'<a href="#news" data-nav="news">News</a><a href="#contact" class="wide">Contact</a>'+
+    '<nav class="main" aria-label="Main"><a href="#home" data-nav="home">Home</a><a href="#who" class="wide">About</a><a href="#events" data-nav="events">Fixtures &amp; events</a>'+shop+'<a href="#news" data-nav="news">News</a><a href="#contact" class="wide">Contact</a>'+
     (url(i.joinUrl)?'<a class="btn btn-gold" href="'+esc(url(i.joinUrl))+'" target="_blank" rel="noopener">Join us</a>':'')+'</nav></div>'+
-    '<div class="wrap subnav" aria-label="Sections"><a href="#home" data-nav="home">Home</a><a href="#events" data-nav="events">Fixtures &amp; events</a>'+play+shop+'<a href="#news" data-nav="news">News</a><a href="#contact">Contact</a></div>'+STRIPES+'</header>';
+    '<div class="wrap subnav" aria-label="Sections"><a href="#home" data-nav="home">Home</a><a href="#events" data-nav="events">Fixtures &amp; events</a>'+shop+'<a href="#news" data-nav="news">News</a><a href="#contact">Contact</a></div>'+STRIPES+'</header>';
 }
 
 function eventRow(e){
@@ -87,10 +94,13 @@ function quotesSection(d,editorView){
 }
 
 function homeView(d,editorView){
-  var i=d.info, up=upcoming(d), nx=up[0], news=newsSorted(d).slice(0,3);
+  var i=d.info, nxd=diary(d)[0], nx=nxd&&nxd.item, news=newsSorted(d).slice(0,3), items=shopItems(d);
   var nm='';
   if(!nx&&url(i.fixturesUrl)){nm='<div class="nextmatch"><div class="wrap"><div class="nm-info"><span class="nm-label">Fixtures</span><span class="nm-meta">See every Chesterfield FC match on the full fixture list.</span></div><a class="textlink" href="'+esc(url(i.fixturesUrl))+'" target="_blank" rel="noopener">View fixtures →</a></div></div>';}
-  if(nx){var nd=parseD(nx.date);nm='<div class="nextmatch"><div class="wrap"><div class="nm-info"><span class="nm-label">'+(sameDay(nd,today)?'Today':'Next up')+'</span><span class="nm-teams">'+esc(nx.title)+'</span><span class="nm-meta">'+esc([shortDate(nx.date),nx.time||(MATCH[nx.type]?'Kick-off TBC':''),nx.place].filter(Boolean).join(' · '))+'</span></div><a class="textlink" href="#events">All dates →</a></div></div>';}
+  if(nx){var nd=parseD(nx.date),isGame=nxd.kind==='game';nm='<div class="nextmatch"><div class="wrap"><div class="nm-info"><span class="nm-label">'+(sameDay(nd,today)?'Today':'Next up')+'</span><span class="nm-teams">'+esc(isGame?(nx.title||'Inclusive football'):nx.title)+'</span><span class="nm-meta">'+esc([shortDate(nx.date),nx.time||(isGame?'Time TBC':MATCH[nx.type]?'Kick-off TBC':''),nx.place].filter(Boolean).join(' · '))+'</span></div><a class="textlink" href="'+(isGame?'#football':'#events')+'">'+(isGame?'Book a place →':'All dates →')+'</a></div></div>';}
+  var shopBand=items.length?'<section class="band shop-band" id="shop-home"><div class="wrap"><div class="sec-head"><div><p class="eyebrow muted">Wear your colours</p><h2>Shop</h2></div><p class="aside">'+esc(i.shopIntro)+'</p></div>'+
+    '<div class="shop-grid">'+items.slice(0,4).map(function(p){return productCard(p,i.crest);}).join('')+'</div>'+
+    '<div class="shop-more"><a class="btn btn-gold" href="#shop">'+(items.length>4?'See all '+items.length+' products':'Visit the shop')+'</a></div></div></section>':'';
   var about=paras(i.about);
   var facts=[];
   if(i.founded)facts.push('<li>Founded <strong>'+esc(i.founded)+'</strong></li>');
@@ -100,8 +110,8 @@ function homeView(d,editorView){
   var gal=d.gallery||[];
   return '<div data-view="home">'+
    '<section class="hero"><div class="wrap"><div class="hero-copy"><p class="eyebrow">'+esc(i.heroEyebrow)+'</p><h1>Proud to be<br><span class="rb">Spireites</span></h1>'+
-     (i.motto?'<p class="motto">&ldquo;'+esc(i.motto)+'&rdquo;</p>':'')+'<p class="lede">'+esc(i.intro)+'</p><div class="actions">'+joinBtn(i)+'<a class="btn btn-ghost" href="#events">See our events</a>'+fixturesBtn(i,'btn btn-ghost')+'</div></div>'+
-     (img(i.crest)?'<img class="crest" src="'+i.crest+'" alt="Rainbow Spireites crest: the Chesterfield FC badge in Pride colours">':'')+'</div></section>'+nm+
+     (i.motto?'<p class="motto">&ldquo;'+esc(i.motto)+'&rdquo;</p>':'')+'<p class="lede">'+esc(i.intro)+'</p><div class="actions">'+joinBtn(i)+(items.length?'<a class="btn btn-ghost" href="#shop">Visit the shop</a>':'')+'<a class="btn btn-ghost" href="#events">See our events</a>'+fixturesBtn(i,'btn btn-ghost')+'</div></div>'+
+     (img(i.crest)?'<img class="crest" src="'+i.crest+'" alt="Rainbow Spireites crest: the Chesterfield FC badge in Pride colours">':'')+'</div></section>'+nm+shopBand+
    '<section class="band" id="who"><div class="wrap split"><div><p class="eyebrow muted">Who we are</p><h2>'+esc(i.aboutHeading)+'</h2>'+
      (img(i.aboutPhoto)?'<figure class="photo about-photo"><img src="'+i.aboutPhoto+'" alt="'+esc(i.aboutCaption||'Rainbow Spireites')+'" loading="lazy">'+(i.aboutCaption?'<figcaption>'+esc(i.aboutCaption)+'</figcaption>':'')+'</figure>':'')+
      '</div><div class="prose">'+about.map(function(p){return '<p>'+esc(p)+'</p>';}).join('')+'<ul class="facts">'+facts.join('')+'</ul></div></div></section>'+
@@ -118,14 +128,18 @@ function homeView(d,editorView){
 }
 
 function eventsView(d){
-  var i=d.info,up=upcoming(d);
+  var i=d.info,all=diary(d),hasGames=upcomingGames(d).length>0;
+  var chip=function(f,label){return '<button class="chip" type="button" data-filter="'+f+'" aria-pressed="'+(f==='all')+'">'+label+'</button>';};
   return '<div data-view="events" hidden><section class="pagehead"><div class="wrap"><p class="eyebrow">Dates for the diary</p><h1>Fixtures &amp; events</h1><p>'+esc(i.eventsIntro)+'</p>'+fixturesBtn(i,'btn btn-gold','margin-top:24px')+'</div></section>'+
    '<section class="band"><div class="wrap ev-layout"><div><div class="filters" role="group" aria-label="Filter dates">'+
-   '<button class="chip" type="button" id="f-all" data-filter="all" aria-pressed="true">All</button><button class="chip" type="button" id="f-match" data-filter="match" aria-pressed="false">Matches</button><button class="chip" type="button" id="f-group" data-filter="group" aria-pressed="false">Group events</button></div>'+
-   '<ol class="fixtures" id="fixtureList">'+(up.length?up.map(eventRow).join(''):'<li class="fx"><div></div><div class="fx-sub">New dates will be added here soon. Follow us on social media for the latest.</div></li>')+'</ol>'+
-   '<p class="note">These are the events we\'re promoting. For every Chesterfield FC match, use the full fixture list'+(url(i.fixturesUrl)?': <a class="textlink" href="'+esc(url(i.fixturesUrl))+'" target="_blank" rel="noopener">View fixtures →</a>':'.')+'</p></div>'+
+   chip('all','All')+chip('match','Matches')+(hasGames?chip('football','Inclusive football'):'')+chip('group','Group events')+'</div>'+
+   '<ol class="fixtures" id="fixtureList">'+(all.length?all.map(diaryRow).join(''):'<li class="fx"><div></div><div class="fx-sub">New dates will be added here soon. Follow us on social media for the latest.</div></li>')+'</ol>'+
+   '<p class="note">These are the events we\'re promoting'+(hasGames?', plus our inclusive football sessions (places left can take a few minutes to update after each booking)':'')+'. For every Chesterfield FC match, use the full fixture list'+(url(i.fixturesUrl)?': <a class="textlink" href="'+esc(url(i.fixturesUrl))+'" target="_blank" rel="noopener">View fixtures →</a>':'.')+'</p></div>'+
+   '<div class="asides">'+
+   (hasGames?'<aside class="aside-card" id="football-info"><span class="swatch" style="background:var(--r4)"></span><h3>Inclusive football</h3>'+(i.playIntro?'<p>'+esc(i.playIntro)+'</p>':'')+
+     '<h4 class="aside-sub">How booking works</h4>'+paras(i.playNote).map(function(t){return '<p>'+esc(t)+'</p>';}).join('')+(email(i.email)?'<p>Questions? Email <a class="textlink" href="mailto:'+esc(email(i.email))+'">'+esc(email(i.email))+'</a>.</p>':'')+'</aside>':'')+
    '<aside class="aside-card"><span class="swatch" style="background:var(--r3)"></span><h3>Matchday meetups</h3><p>'+esc(i.meetupText)+'</p>'+
-   (url(i.instagram)?'<div class="actions"><a class="btn btn-gold" href="'+esc(url(i.instagram))+'" target="_blank" rel="noopener">Follow on Instagram</a></div>':'')+'</aside></div></section></div>';
+   (url(i.instagram)?'<div class="actions"><a class="btn btn-gold" href="'+esc(url(i.instagram))+'" target="_blank" rel="noopener">Follow on Instagram</a></div>':'')+'</aside></div></div></section></div>';
 }
 
 function newsView(d){
@@ -167,16 +181,8 @@ function gameRow(g){
     (l?'<a class="btn btn-gold" href="'+esc(l)+'" target="_blank" rel="noopener">'+(pr.charAt(0)==='£'?'Book &amp; pay '+esc(pr):'Book your place')+'<span class="sr"> for '+esc(shortDate(g.date))+' (opens Square checkout)</span></a>':'<span class="btn btn-off" aria-disabled="true">Booking opens soon</span>');
   return '<li class="fx game'+(isToday?' today':'')+(full?' is-full':'')+'"><div class="fx-date"><span class="d">'+(d?d.getDate():'')+'</span><span class="m">'+(d?DAY[d.getDay()]+' '+MON[d.getMonth()]:'')+'</span></div>'+
     '<div><div class="fx-opp">'+esc(g.title||'Inclusive football')+'</div><div class="fx-sub">'+sub+(pr?' · '+esc(pr):'')+'</div>'+(g.details?'<p class="fx-det">'+esc(g.details)+'</p>':'')+spaces+'</div>'+
-    '<div class="game-act">'+(isToday?'<span class="pill pill-today">Today</span>':'')+btn+'</div></li>';
+    '<div class="game-act"><div class="fx-badges">'+(isToday?'<span class="pill pill-today">Today</span>':'')+'<span class="pill pill-play">Inclusive football</span></div>'+btn+'</div></li>';
 }
-function playView(d){
-  var i=d.info,gs=upcomingGames(d);
-  return '<div data-view="football" hidden><section class="pagehead"><div class="wrap"><p class="eyebrow">Get your boots on</p><h1>Inclusive football</h1><p>'+esc(i.playIntro)+'</p></div></section>'+
-   '<section class="band"><div class="wrap ev-layout"><div><ol class="fixtures">'+(gs.length?gs.map(gameRow).join(''):'<li class="fx"><div></div><div class="fx-sub">No games booked in yet. Check back soon or follow us on social media.</div></li>')+'</ol>'+
-   '<p class="note">Places left can take a few minutes to update after each booking.</p></div>'+
-   '<aside class="aside-card"><span class="swatch" style="background:var(--r4)"></span><h3>How booking works</h3>'+paras(i.playNote).map(function(t){return '<p>'+esc(t)+'</p>';}).join('')+(email(i.email)?'<p>Questions? Email <a class="textlink" href="mailto:'+esc(email(i.email))+'">'+esc(email(i.email))+'</a>.</p>':'')+'</aside></div></section></div>';
-}
-
 function joinAndFooter(d){
   var i=d.info;
   var socials=[['Instagram',i.instagram],['Facebook',i.facebook],['X',i.x]].filter(function(s){return url(s[1]);});
@@ -191,25 +197,26 @@ function joinAndFooter(d){
 var currentFilter='all';
 function applyFilter(){
   var list=document.getElementById('fixtureList');if(!list)return;
-  var up=upcoming(data).filter(function(e){return currentFilter==='all'||(currentFilter==='match'?MATCH[e.type]:!MATCH[e.type]);});
-  list.innerHTML=up.length?up.map(eventRow).join(''):'<li class="fx"><div></div><div class="fx-sub">Nothing coming up in this list yet.</div></li>';
+  var up=diary(data).filter(function(x){return inFilter(x,currentFilter);});
+  list.innerHTML=up.length?up.map(diaryRow).join(''):'<li class="fx"><div></div><div class="fx-sub">Nothing coming up in this list yet.</div></li>';
   document.querySelectorAll('.chip').forEach(function(c){c.setAttribute('aria-pressed',String(c.dataset.filter===currentFilter));});
 }
 
 function render(d,keepScroll){
   var y=window.scrollY;
   data=d;
-  root.innerHTML=header(d)+'<main>'+homeView(d,false)+eventsView(d)+playView(d)+shopView(d)+newsView(d)+joinAndFooter(d);
+  root.innerHTML=header(d)+'<main>'+homeView(d,false)+eventsView(d)+shopView(d)+newsView(d)+joinAndFooter(d);
   showView(true);
   if(currentFilter!=='all')applyFilter();
   if(keepScroll)window.scrollTo(0,y);
 }
 
 /* ===== views ===== */
-var VIEWS=['home','events','football','shop','news'];
+var VIEWS=['home','events','shop','news'];
 function showView(noScroll){
   var h=(location.hash||'').slice(1);
-  if(h==='five-a-side'){h='football';try{history.replaceState(null,'','#football');}catch(e){}}
+  /* old football links open the events list filtered to football */
+  if(h==='football'||h==='five-a-side'){h='events';currentFilter=upcomingGames(data).length?'football':'all';try{history.replaceState(null,'','#events');}catch(e){}applyFilter();}
   var view=VIEWS.indexOf(h)>-1?h:'home';
   root.querySelectorAll('[data-view]').forEach(function(v){v.hidden=v.dataset.view!==view;});
   root.querySelectorAll('[data-nav]').forEach(function(a){if(a.dataset.nav===view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
