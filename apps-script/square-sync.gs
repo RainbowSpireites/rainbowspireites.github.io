@@ -1,5 +1,5 @@
 /**
- * Rainbow Spireites: fill in "Places taken" on the 5-a-side tab from Square.
+ * Rainbow Spireites: fill in "Places taken" on the Inclusive football tab from Square.
  *
  * Every 10 minutes this asks Square for paid orders and counts, for each game,
  * how many places have been bought under that game's "Square item name".
@@ -17,7 +17,7 @@
  */
 
 var SHEET_ID = '1qUcwl_ctR8bc25xAzP043tOMaJaVQEJNFvHphTH-ACo';
-var TAB = '5-a-side';
+var TAB = 'Inclusive football';
 var SQUARE_BASE = 'https://connect.squareup.com';
 var SQUARE_API = SQUARE_BASE + '/v2';
 var SQUARE_VERSION = '2024-01-18';

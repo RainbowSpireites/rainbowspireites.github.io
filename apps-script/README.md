@@ -1,8 +1,8 @@
 # Automatic "Places taken" from Square
 
 `square-sync.gs` is a Google Apps Script. Every 10 minutes it asks Square which
-5-a-side places have been paid for and fills in **Places taken** on the
-**5-a-side** tab of the website spreadsheet. The website then shows the right
+inclusive football places have been paid for and fills in **Places taken** on the
+**Inclusive football** tab of the website spreadsheet. The website then shows the right
 number of places left and switches the button to **Full** by itself.
 
 It only ever writes numbers and a short status to the sheet. Buyers' names and
@@ -10,11 +10,13 @@ emails stay in Square, because the spreadsheet can be read by anyone with the li
 
 ## How each game is matched
 
-On the 5-a-side tab, each game row has a **Square item name**. The script counts
+On the Inclusive football tab, each game row has a **Square item name**. The script counts
 paid Square orders whose item has exactly that name (capital letters and extra
 spaces don't matter), bought up to the end of the game's day.
 
-- Give every game its own name in Square, with the date in it, e.g. `5-a-side 5 Dec`.
+- Give every game its own name in Square, with the date in it, e.g. `Football 5 Dec`. Make each
+  game an **item** in Square and create the payment link for that item (a plain
+  "custom amount" link is just called "Custom Amount" and can't be matched).
 - When you make the game's payment link in Square, the name you give it is the
   item name. Copy it into **Square item name**.
 - **Other bookings**: places taken some other way (cash, free places). They're
@@ -69,7 +71,7 @@ Click **Save script properties**.
 
 ### 5. Turn it on
 Choose `setup` in the function menu and click **Run**. Then check the
-**Square check** column on the 5-a-side tab: each game with a Square item name
+**Square check** column on the Inclusive football tab: each game with a Square item name
 should say "… paid through Square · checked …".
 
 From then on it runs every 10 minutes by itself, and renews its Square key on
